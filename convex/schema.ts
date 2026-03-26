@@ -1,6 +1,5 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { authTables } from "@convex-dev/auth/server";
 
 const languageValidator = v.union(
   v.literal("en"),
@@ -11,8 +10,6 @@ const languageValidator = v.union(
 );
 
 export default defineSchema({
-  ...authTables,
-
   clubs: defineTable({
     name: v.string(),
     slug: v.string(),
