@@ -1,36 +1,131 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Presserbox
+
+A multilingual archive of European football press conference quotes. Transcribed, translated, and searchable.
+
+## Tech Stack
+
+- **Framework:** Next.js 15 (App Router)
+- **Backend/DB:** Convex (real-time database, file storage, server functions)
+- **Transcription:** Mistral Voxtral API
+- **Quote Extraction:** Anthropic Claude (claude-sonnet-4-6)
+- **Auth:** Convex Auth (email/password, admin-only)
+- **Styling:** Tailwind CSS with a sports broadcast aesthetic
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+
+- Node.js 20+
+- npm
+
+### Installation
+
+```bash
+npm install
+```
+
+### Environment Variables
+
+Create a `.env.local` file:
+
+```env
+CONVEX_DEPLOYMENT=           # Your Convex deployment URL (set automatically by `npx convex dev`)
+NEXT_PUBLIC_CONVEX_URL=      # Your Convex public URL (set automatically by `npx convex dev`)
+VOXTRAL_API_KEY=             # Mistral Voxtral API key for audio transcription
+ANTHROPIC_API_KEY=           # Anthropic API key for quote extraction with Claude
+```
+
+### Running Locally
+
+1. Start the Convex development server:
+
+```bash
+npx convex dev
+```
+
+2. In a separate terminal, start the Next.js dev server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+3. Open [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Seeding Data
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Navigate to `/admin/roster` and click "Seed Barcelona" to populate the database with FC Barcelona's squad, coaching staff, and sporting director — including nicknames for accurate quote attribution.
 
-## Learn More
+## Processing Pipeline
 
-To learn more about Next.js, take a look at the following resources:
+When an admin submits a YouTube URL from the admin panel, the system runs a four-step pipeline:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Step A — Audio Extraction
+- Downloads audio from the YouTube URL using `@distube/ytdl-core`
+- Stores the audio file in Convex file storage
+- Updates the press conference status to `"transcribing"`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Step B — Voxtral Transcription
+- Sends the audio to the Mistral Voxtral API
+- Receives segment-level timestamps: each segment includes `start`, `end`, and `text`
+- Detects the spoken language (English, Spanish, Catalan, German, or French)
+- Stores the transcript segments and detected language on the press conference record
+- Updates status to `"extracting"`
 
-## Deploy on Vercel
+### Step C — Claude Quote Extraction
+- Sends the full transcript (with timestamps) and the club roster to Claude Sonnet
+- Claude extracts all notable quotes, resolves speaker names from the roster, and translates each quote to English
+- Each quote includes: speaker name, English translation, original verbatim text, language, context, tags, and timestamp range
+- Quotes are stored as individual documents in the `quotes` table
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Step D — Completion
+- On success: status → `"done"`
+- On failure: status → `"error"` with an error message
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Project Structure
+
+```
+presserbox/
+├── convex/                 # Convex backend
+│   ├── schema.ts           # Database schema (clubs, rosterEntries, pressConferences, quotes)
+│   ├── auth.ts             # Convex Auth configuration
+│   ├── auth.config.ts      # Auth provider config
+│   ├── http.ts             # HTTP routes for auth
+│   ├── clubs.ts            # Club queries and mutations
+│   ├── roster.ts           # Roster CRUD operations
+│   ├── pressConferences.ts # Press conference management
+│   ├── quotes.ts           # Quote queries, search, and mutations
+│   ├── pipeline.ts         # Processing pipeline (download → transcribe → extract)
+│   └── seed.ts             # Barcelona roster seed data
+├── src/
+│   ├── app/
+│   │   ├── page.tsx              # Homepage (hero, search, latest quotes)
+│   │   ├── layout.tsx            # Root layout (fonts, providers)
+│   │   ├── globals.css           # Global styles (dark theme)
+│   │   ├── quotes/page.tsx       # Quote archive (search, filters)
+│   │   ├── clubs/[slug]/page.tsx # Club page (quotes, roster)
+│   │   ├── conferences/[id]/page.tsx # Conference detail
+│   │   └── admin/
+│   │       ├── layout.tsx        # Admin layout (auth gate)
+│   │       ├── page.tsx          # Admin dashboard
+│   │       ├── submit/page.tsx   # Submit press conference
+│   │       ├── conferences/page.tsx # Conference list
+│   │       └── roster/page.tsx   # Roster manager
+│   └── components/
+│       ├── ConvexClientProvider.tsx
+│       ├── Navbar.tsx
+│       ├── QuoteCard.tsx
+│       ├── SearchBar.tsx
+│       └── LoginForm.tsx
+└── package.json
+```
+
+## Supported Languages
+
+The pipeline handles press conferences in:
+- English (en)
+- Spanish (es)
+- Catalan (ca)
+- German (de)
+- French (fr)
+
+All quotes are translated to English for display, with the original text preserved and accessible via a "Show original" toggle.
