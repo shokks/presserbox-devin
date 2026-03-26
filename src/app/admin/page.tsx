@@ -1,13 +1,11 @@
 "use client";
 
-import { useAuthActions } from "@convex-dev/auth/react";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { motion } from "framer-motion";
 import Link from "next/link";
 
 export default function AdminDashboard() {
-  const { signOut } = useAuthActions();
   const clubs = useQuery(api.clubs.list);
   const conferences = useQuery(api.pressConferences.list);
 
@@ -25,19 +23,13 @@ export default function AdminDashboard() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
       >
-        <div className="flex items-center justify-between mb-8">
+        <div className="mb-8">
           <h1
             className="text-4xl text-white tracking-tight"
             style={{ fontFamily: "var(--font-bebas)" }}
           >
             Admin Dashboard
           </h1>
-          <button
-            onClick={() => signOut()}
-            className="text-xs text-muted hover:text-white uppercase tracking-wider transition-colors"
-          >
-            Sign Out
-          </button>
         </div>
 
         {/* Stats */}
